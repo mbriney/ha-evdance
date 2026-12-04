@@ -105,6 +105,14 @@ Charger  ──MQTT(1883)──►  your broker (Mosquitto)  ◄──►  Home 
 ### Manual
 Copy `custom_components/evdance/` into your HA `config/custom_components/` and restart.
 
+### Beta versions
+Changes ship as a beta (a GitHub pre-release such as `v0.1.1b1`) before the
+stable release. HACS ignores betas unless you opt in: under **Settings → Devices
+& Services → HACS**, open the EVDANCE EV Charger entry and enable its
+**Pre-release** switch entity (disabled by default), then turn it on. The
+update entity will then offer betas; turn the switch off to return to stable
+releases only.
+
 ## Configure
 
 Settings → Devices & Services → **Add Integration** → *EVDANCE EV Charger*, then
