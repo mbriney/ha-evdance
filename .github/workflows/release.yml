@@ -36,7 +36,7 @@ jobs:
             echo "::error::Releases are cut from main, not $GITHUB_REF_NAME."
             exit 1
           fi
-          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(b[0-9]+)?$'; then
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(b[0-9]+)?$ ]]; then
             echo "::error::Version must look like 0.1.1 or 0.1.1b1 (no leading v). Got: $VERSION"
             exit 1
           fi
