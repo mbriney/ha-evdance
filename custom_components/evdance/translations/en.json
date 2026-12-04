@@ -16,8 +16,8 @@
       },
       "manual": {
         "title": "EVDANCE — Local",
-        "description": "No charger was heard on the broker yet. Enter the serial number (on the unit, or in the EVDANCE app under About Charger). Make sure the charger is pointed at this broker first.",
-        "data": { "serial": "Serial number", "model": "Model" }
+        "description": "Enter the serial number (on the unit, or in the EVDANCE app under About Charger). Leave Model blank and it is read from the charger, which must already be pointed at this broker and powered on.",
+        "data": { "serial": "Serial number", "model": "Model (optional)" }
       },
       "cloud": {
         "title": "EVDANCE — Cloud (experimental)",
@@ -31,6 +31,9 @@
           "password": "MQTT password"
         }
       }
+    },
+    "error": {
+      "model_not_found": "That charger wasn't heard on the broker, so its model couldn't be read. Check the serial and that the charger is connected to this broker, or enter the model yourself (the part of its MQTT topic between ycc/ and the serial number)."
     },
     "abort": {
       "already_configured": "This charger is already configured.",

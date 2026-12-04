@@ -25,13 +25,16 @@ Base topic: `ycc/<model>/<serial>`  (e.g. `ycc/ACT4002UA2/ACT4002UA22603P10028`)
 - `…/info/post`      (device→broker) — firmware/serial at boot
 - `…/function/get`   (broker→device) — **commands** (this is the control channel)
 - `…/ntp/post` → cloud replies `…/ntp/get` `{"gmtOffset":0,"seconds":<epoch>}`
+  (the local backend answers this itself)
+- `ycc/00/<serial>/step/post` (empty) → cloud replies `ycc/00/<serial>/step/get` — seen on
+  ACS1605UA2 (issue #1). Reply payload UNKNOWN, not handled. Note the literal `00` model segment.
 - `…/ota/get`, `…/moduleOta/get` — OTA (leave to the cloud bridge)
 
 Field meanings / status codes:
 - `status`: 1 = idle, 2 = connected/plugged, 3 = charging
 - `kw` = **watts** (not kW). `kwh` = session energy, behaves like **Wh** (VERIFY against a known full session).
 - `current` live amps, `voltage` V, `temper` °C, `setcurrent` = configured max amps (the app slider),
-  `setKwh` target energy limit (0 = none), `hour`/`minute` elapsed charge time, `mtp` unknown (always 1).
+  `setKwh` target energy limit (0 = none), `hour`/`minute` elapsed charge time, `mtp` unknown (1 on ACT4002UA2; 2 reported on ACS1605UA2, issue #1).
 
 Commands (publish to `…/function/get`):
 - set amps:  `{"current":32}`
@@ -44,7 +47,9 @@ All verified live (slider change, start, stop all took effect).
 Two backends behind one coordinator (`coordinator.py`), chosen by config-entry `mode`:
 - **local** (default): rides the HA MQTT broker. The charger must publish to that broker —
   user does a DNS override (`mqtt.evdances.com` → their broker IP) + reboots the charger.
-  Config flow auto-discovers the charger by listening on `ycc/+/+/property/post`.
+  Config flow auto-discovers the charger by listening on `ycc/+/+/property/post` for 12 s
+  (the charger reports every ~5-10 s). The model always comes from the topic; never default it —
+  a wrong model sends commands to the wrong topic (issue #1).
 - **cloud** (experimental, UNTESTED against the live broker): the integration opens its own
   `aiomqtt` client straight to `mqtt.evdances.com` with user-supplied credentials. Unknowns:
   whether the cloud broker accepts a foreign client-id and lets a non-device client sub/pub the
@@ -94,6 +99,10 @@ The repo needs no secrets.
 See the user's Outline runbook: **Homelab / "EVDANCE EV Charger — Local Control via MQTT"**.
 
 ## Open items / roadmap
+- **ACS1605UA2 (120 V) won't start charging in local mode (issue #1).** `{"current":N}` works,
+  `{"on_off":1}` is ignored. Needs a both-directions capture against the real cloud (boot + app
+  start) to learn the `step/get` reply and the start payload that model gets.
+- Current slider is hard-coded 6-40 A; should follow the model's rating.
 - Verify `kwh` units (Wh vs 0.01 kWh) against a known full charge.
 - Test cloud mode against the live broker; confirm whether the password is static or rotating.
 - Reverse the EVDANCE account **HTTP API** (login → device list → credentials) to enable a true
