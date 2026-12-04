@@ -33,7 +33,7 @@
       }
     },
     "error": {
-      "model_not_found": "That charger wasn't heard on the broker, so its model couldn't be read. Check the serial and that the charger is connected to this broker, or enter the model yourself (the second part of its MQTT topic, ycc/<model>/<serial>)."
+      "model_not_found": "That charger wasn't heard on the broker, so its model couldn't be read. Check the serial and that the charger is connected to this broker, or enter the model yourself (the part of its MQTT topic between ycc/ and the serial number)."
     },
     "abort": {
       "already_configured": "This charger is already configured.",
