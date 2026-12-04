@@ -91,8 +91,8 @@ Charger  ──MQTT(1883)──►  your broker (Mosquitto)  ◄──►  Home 
    refused too.
 
    Without the bridge, HA control still works fully; only the phone app and
-   cloud OTA stop. (If you skip the bridge, add an HA automation to answer the
-   charger's `ycc/<model>/<serial>/ntp/get` so its clock stays set.)
+   cloud OTA stop. (In Local mode the integration answers the charger's
+   `ycc/<model>/<serial>/ntp/post` time request itself, so its clock stays set.)
 
 ## Install
 
@@ -111,10 +111,11 @@ Settings → Devices & Services → **Add Integration** → *EVDANCE EV Charger*
 pick a mode:
 
 ### Local (default)
-The integration **listens on your broker for a few seconds and auto-discovers**
+The integration **listens on your broker for about 12 seconds and auto-discovers**
 any charger already reporting — just pick it from the list. Nothing to type, no
 credentials, no packet capture. (If none is heard yet, enter the serial by hand;
-it's on the unit and in the app under *About Charger*.)
+it's on the unit and in the app under *About Charger*. Leave *Model* blank and it
+is read from the charger's own MQTT topic.)
 
 ### Cloud (experimental)
 Enter the serial, model, broker host (`mqtt.evdances.com`), port (`1883`), and
@@ -144,6 +145,17 @@ Base topic: `ycc/<model>/<serial>` (e.g. `ycc/ACT4002UA2/ACT4002UA2…`).
 - Commands (broker → device): `…/function/get`
   - set amps: `{"current":32}`
   - start: `{"on_off":1}`  · stop: `{"on_off":2}`
+- Time (device → broker): `…/ntp/post`, answered on `…/ntp/get` with
+  `{"gmtOffset":0,"seconds":<epoch>}`.
+
+### Model support
+
+Verified on `ACT4002UA2` (240 V, 40 A) only. `ACS1605UA2` (120 V) is reported to
+connect, report telemetry and accept set-current locally, but **start does not
+work in Local mode yet** — see
+[#1](https://github.com/mbriney/ha-evdance/issues/1). That model also makes a
+`ycc/00/<serial>/step/post` request on connect that this integration does not
+answer yet.
 
 ## Credentials
 

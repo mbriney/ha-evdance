@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
@@ -67,6 +68,14 @@ class EvdanceCoordinator:
     def state_topics(self) -> tuple[str, str]:
         return (f"{self.base}/property/post", f"{self.base}/event/post")
 
+    @property
+    def ntp_request_topic(self) -> str:
+        return f"{self.base}/ntp/post"
+
+    @property
+    def ntp_reply_topic(self) -> str:
+        return f"{self.base}/ntp/get"
+
     @callback
     def ingest(self, payload) -> None:
         """Parse a status/event payload and notify entities."""
@@ -97,6 +106,13 @@ class _LocalBackend:
         for topic in self.c.state_topics:
             unsub = await mqtt.async_subscribe(self.c.hass, topic, self._on_message)
             self._unsubs.append(unsub)
+        # With no cloud behind the broker, nothing answers the charger's time
+        # request, so answer it here (same payload the vendor cloud sends).
+        self._unsubs.append(
+            await mqtt.async_subscribe(
+                self.c.hass, self.c.ntp_request_topic, self._on_ntp_request
+            )
+        )
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
@@ -106,6 +122,15 @@ class _LocalBackend:
     @callback
     def _on_message(self, msg) -> None:
         self.c.ingest(msg.payload)
+
+    @callback
+    def _on_ntp_request(self, msg) -> None:
+        if msg.retain:
+            return
+        payload = json.dumps({"gmtOffset": 0, "seconds": int(time.time())})
+        self.c.hass.async_create_task(
+            mqtt.async_publish(self.c.hass, self.c.ntp_reply_topic, payload)
+        )
 
     async def async_publish(self, payload: dict) -> None:
         await mqtt.async_publish(
