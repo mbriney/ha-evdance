@@ -89,6 +89,13 @@ The repo needs no secrets.
   reviews (that auto-closes it). Review takes months.
 - Gotcha for agents: the Cowork sandbox git proxy blocks **repo-settings writes** (description/topics)
   via API/`gh` — set those through the GitHub web UI (signed-in browser) or have the owner do it.
+- **Cutting a release:** run the `Release` workflow (`.github/workflows/release.yml`) from the Actions
+  tab on `main` with a version and no `v` — `0.1.1b1` for a beta, `0.1.1` for stable. It stamps
+  `manifest.json`, commits to `main`, tags `v<version>` and publishes the release; a `bN` suffix makes
+  it a GitHub pre-release. Don't bump `manifest.json` by hand in feature PRs.
+- **Beta first.** Ship every change as `X.Y.ZbN`, test it on real hardware with the HACS **Pre-release**
+  switch on, then run the workflow again with `X.Y.Z`. To test an unmerged branch without any release,
+  call `update.install` on the HACS update entity with `version:` set to the branch name or commit SHA.
 
 ## Full protocol + capture history
 See the user's Outline runbook: **Homelab / "EVDANCE EV Charger — Local Control via MQTT"**.

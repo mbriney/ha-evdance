@@ -1,0 +1,80 @@
+name: Release
+
+# Run from the Actions tab (or `gh workflow run release.yml -f version=0.1.1b1`).
+# It stamps manifest.json, commits to main, tags v<version>, and publishes the
+# GitHub release. A version ending in bN (0.1.1b1) is published as a
+# pre-release, which HACS only offers to users who turned on the repository's
+# "Pre-release" switch. Anything else is a normal (stable) release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the v: 0.1.1 (stable) or 0.1.1b1 (beta)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  MANIFEST: custom_components/evdance/manifest.json
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check inputs
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases are cut from main, not $GITHUB_REF_NAME."
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(b[0-9]+)?$ ]]; then
+            echo "::error::Version must look like 0.1.1 or 0.1.1b1 (no leading v). Got: $VERSION"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Refuse to reuse a tag
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists."
+            exit 1
+          fi
+
+      - name: Stamp manifest.json
+        run: |
+          sed -i -E "s/(\"version\": *\")[^\"]*(\")/\1${VERSION}\2/" "$MANIFEST"
+          test "$(jq -r .version "$MANIFEST")" = "$VERSION"
+
+      - name: Hassfest validation
+        uses: home-assistant/actions/hassfest@master
+
+      - name: Commit, tag and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- "$MANIFEST"; then
+            git commit -m "Release v$VERSION" -- "$MANIFEST"
+            git push origin HEAD:main
+          fi
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$VERSION" in
+            *b*) channel="--prerelease" ;;
+            *)   channel="--latest" ;;
+          esac
+          gh release create "v$VERSION" --title "v$VERSION" --generate-notes --verify-tag $channel
