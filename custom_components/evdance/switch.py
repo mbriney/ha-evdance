@@ -20,7 +20,7 @@ async def async_setup_entry(
 
 
 class EvdanceChargingSwitch(EvdanceEntity, SwitchEntity):
-    """Turn charging on (on_off:1) or off (on_off:2)."""
+    """Start or stop charging. The on_off values depend on the model."""
 
     _attr_name = "Charging"
     _attr_icon = "mdi:ev-station"

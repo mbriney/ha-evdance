@@ -22,12 +22,14 @@ Base topic: `ycc/<model>/<serial>`  (e.g. `ycc/ACT4002UA2/ACT4002UA22603P10028`)
 - `…/property/post`  (device→broker, every ~5-10s) — status:
   `{"voltage":245,"current":34,"status":3,"temper":33,"kw":8330,"kwh":20,"mtp":1,"hour":0,"minute":2,"setcurrent":40,"setKwh":0}`
 - `…/event/post`     (device→broker) — plug-in / charge start+stop; adds `chargingType`, `chargingId`
+  (on ACS1605UA2: `chargingType` 2 = session started, 1 = stopped)
 - `…/info/post`      (device→broker) — firmware/serial at boot
 - `…/function/get`   (broker→device) — **commands** (this is the control channel)
 - `…/ntp/post` → cloud replies `…/ntp/get` `{"gmtOffset":0,"seconds":<epoch>}`
   (the local backend answers this itself)
 - `ycc/00/<serial>/step/post` (empty) → cloud replies `ycc/00/<serial>/step/get` — seen on
-  ACS1605UA2 (issue #1). Reply payload UNKNOWN, not handled. Note the literal `00` model segment.
+  ACS1605UA2 on connect and at each session start (issue #1). Cloud reply is `{"gmtOffset":0,"steps":[]}`.
+  The charger works without it, so it is not handled. Note the literal `00` model segment.
 - `…/ota/get`, `…/moduleOta/get` — OTA (leave to the cloud bridge)
 
 Field meanings / status codes:
@@ -38,10 +40,12 @@ Field meanings / status codes:
 
 Commands (publish to `…/function/get`):
 - set amps:  `{"current":32}`
-- start:     `{"on_off":1}`
-- stop:      `{"on_off":2}`
+- start / stop: `{"on_off":N}` — **N depends on the model.** ACT4002UA2: 1 = start, 2 = stop.
+  ACS1605UA2: 2 = start, 1 = stop (issue #1, confirmed by the reporter against the cloud and a local
+  broker). The wrong value is silently ignored. Per-model values and max current live in
+  `MODEL_PROFILES` in `const.py`; only add a model once it's confirmed on hardware.
 
-All verified live (slider change, start, stop all took effect).
+All verified live on ACT4002UA2 (slider change, start, stop all took effect).
 
 ## How the integration connects
 Two backends behind one coordinator (`coordinator.py`), chosen by config-entry `mode`:
@@ -57,8 +61,8 @@ Two backends behind one coordinator (`coordinator.py`), chosen by config-entry `
 
 Entities (all in their own platform files, driven by the coordinator's `data` dict + a dispatcher signal):
 - sensors: power(W), current(A), voltage(V), session energy(kWh from Wh/1000), temperature(°C), status(enum)
-- number: set current (6-40A slider) → publishes `{"current":N}`
-- switch: charging on/off → publishes `{"on_off":1|2}`; is_on when status==3
+- number: set current (slider, 6 A to the model's `max_current`) → publishes `{"current":N}`
+- switch: charging on/off → publishes the model's start/stop `on_off` value; is_on when status==3
 
 ## Setup the user must do (local mode)
 1. Mosquitto broker reachable by the charger. The **HA Mosquitto add-on has no anonymous mode**,
@@ -99,10 +103,8 @@ The repo needs no secrets.
 See the user's Outline runbook: **Homelab / "EVDANCE EV Charger — Local Control via MQTT"**.
 
 ## Open items / roadmap
-- **ACS1605UA2 (120 V) won't start charging in local mode (issue #1).** `{"current":N}` works,
-  `{"on_off":1}` is ignored. Needs a both-directions capture against the real cloud (boot + app
-  start) to learn the `step/get` reply and the start payload that model gets.
-- Current slider is hard-coded 6-40 A; should follow the model's rating.
+- Unknown models fall back to the ACT4002UA2 profile with a logged warning. If a third model turns
+  up, consider an options-flow toggle so users can flip start/stop without a release.
 - Verify `kwh` units (Wh vs 0.01 kWh) against a known full charge.
 - Test cloud mode against the live broker; confirm whether the password is static or rotating.
 - Reverse the EVDANCE account **HTTP API** (login → device list → credentials) to enable a true

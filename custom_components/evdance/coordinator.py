@@ -32,7 +32,9 @@ from .const import (
     DEFAULT_USERNAME,
     MODE_CLOUD,
     MODE_LOCAL,
+    MODEL_PROFILES,
     base_topic,
+    model_profile,
     signal_update,
 )
 
@@ -48,6 +50,14 @@ class EvdanceCoordinator:
         self.serial: str = entry.data[CONF_SERIAL]
         self.model: str = entry.data[CONF_MODEL]
         self.base: str = base_topic(self.model, self.serial)
+        self.profile = model_profile(self.model)
+        if self.model not in MODEL_PROFILES:
+            _LOGGER.warning(
+                "EVDANCE model %s is not one this integration has been tested "
+                "on; treating it like ACT4002UA2. If start and stop are "
+                "reversed or the current limit is wrong, please open an issue",
+                self.model,
+            )
         self.mode: str = entry.data.get(CONF_MODE, MODE_LOCAL)
         self.data: dict = {}
         self._backend = (
@@ -92,7 +102,8 @@ class EvdanceCoordinator:
         await self._backend.async_publish({"current": int(amps)})
 
     async def async_set_charging(self, charging: bool) -> None:
-        await self._backend.async_publish({"on_off": 1 if charging else 2})
+        value = self.profile.start if charging else self.profile.stop
+        await self._backend.async_publish({"on_off": value})
 
 
 class _LocalBackend:

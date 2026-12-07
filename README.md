@@ -131,7 +131,7 @@ the charger's MQTT **username/password**. See Credentials for how to get those.
 | Session energy | sensor | kWh (firmware reports Wh) |
 | Temperature | sensor | °C |
 | Status | sensor | idle / connected / charging |
-| Set current | number | 6–40 A slider |
+| Set current | number | slider, 6 A up to the model's limit |
 | Charging | switch | start / stop |
 
 ## Protocol (reference)
@@ -144,18 +144,27 @@ Base topic: `ycc/<model>/<serial>` (e.g. `ycc/ACT4002UA2/ACT4002UA2…`).
 - Events (device → broker): `…/event/post` (plug-in, charge start/stop).
 - Commands (broker → device): `…/function/get`
   - set amps: `{"current":32}`
-  - start: `{"on_off":1}`  · stop: `{"on_off":2}`
+  - start / stop: `{"on_off":N}` — **the values depend on the model** (table below)
 - Time (device → broker): `…/ntp/post`, answered on `…/ntp/get` with
   `{"gmtOffset":0,"seconds":<epoch>}`.
 
 ### Model support
 
-Verified on `ACT4002UA2` (240 V, 40 A) only. `ACS1605UA2` (120 V) is reported to
-connect, report telemetry and accept set-current locally, but **start does not
-work in Local mode yet** — see
-[#1](https://github.com/mbriney/ha-evdance/issues/1). That model also makes a
-`ycc/00/<serial>/step/post` request on connect that this integration does not
-answer yet.
+| Model | Supply | Start | Stop | Max current |
+|---|---|---|---|---|
+| `ACT4002UA2` | 240 V | `{"on_off":1}` | `{"on_off":2}` | 40 A |
+| `ACS1605UA2` | 120 V | `{"on_off":2}` | `{"on_off":1}` | 15 A |
+
+Start and stop are **reversed between these two models**, so the integration
+looks them up by model. A model that isn't in the table is treated like
+`ACT4002UA2` and a warning is logged; if the Charging switch works backwards on
+yours, please [open an issue](https://github.com/mbriney/ha-evdance/issues)
+with the model name.
+
+`ACS1605UA2` also publishes an empty `ycc/00/<serial>/step/post` on connect and
+at each session start. The vendor cloud answers `{"gmtOffset":0,"steps":[]}` on
+`…/step/get`; the charger works without that reply, so the integration doesn't
+send one.
 
 ## Credentials
 
