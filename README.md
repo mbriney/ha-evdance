@@ -91,8 +91,8 @@ Charger  ──MQTT(1883)──►  your broker (Mosquitto)  ◄──►  Home 
    refused too.
 
    Without the bridge, HA control still works fully; only the phone app and
-   cloud OTA stop. (If you skip the bridge, add an HA automation to answer the
-   charger's `ycc/<model>/<serial>/ntp/get` so its clock stays set.)
+   cloud OTA stop. (In Local mode the integration answers the charger's
+   `ycc/<model>/<serial>/ntp/post` time request itself, so its clock stays set.)
 
 ## Install
 
@@ -111,10 +111,11 @@ Settings → Devices & Services → **Add Integration** → *EVDANCE EV Charger*
 pick a mode:
 
 ### Local (default)
-The integration **listens on your broker for a few seconds and auto-discovers**
+The integration **listens on your broker for about 12 seconds and auto-discovers**
 any charger already reporting — just pick it from the list. Nothing to type, no
 credentials, no packet capture. (If none is heard yet, enter the serial by hand;
-it's on the unit and in the app under *About Charger*.)
+it's on the unit and in the app under *About Charger*. Leave *Model* blank and it
+is read from the charger's own MQTT topic.)
 
 ### Cloud (experimental)
 Enter the serial, model, broker host (`mqtt.evdances.com`), port (`1883`), and
@@ -130,7 +131,7 @@ the charger's MQTT **username/password**. See Credentials for how to get those.
 | Session energy | sensor | kWh (firmware reports Wh) |
 | Temperature | sensor | °C |
 | Status | sensor | idle / connected / charging |
-| Set current | number | 6–40 A slider |
+| Set current | number | slider, 6 A up to the model's limit |
 | Charging | switch | start / stop |
 
 ## Protocol (reference)
@@ -143,7 +144,27 @@ Base topic: `ycc/<model>/<serial>` (e.g. `ycc/ACT4002UA2/ACT4002UA2…`).
 - Events (device → broker): `…/event/post` (plug-in, charge start/stop).
 - Commands (broker → device): `…/function/get`
   - set amps: `{"current":32}`
-  - start: `{"on_off":1}`  · stop: `{"on_off":2}`
+  - start / stop: `{"on_off":N}` — **the values depend on the model** (table below)
+- Time (device → broker): `…/ntp/post`, answered on `…/ntp/get` with
+  `{"gmtOffset":0,"seconds":<epoch>}`.
+
+### Model support
+
+| Model | Supply | Start | Stop | Max current |
+|---|---|---|---|---|
+| `ACT4002UA2` | 240 V | `{"on_off":1}` | `{"on_off":2}` | 40 A |
+| `ACS1605UA2` | 120 V | `{"on_off":2}` | `{"on_off":1}` | 15 A |
+
+Start and stop are **reversed between these two models**, so the integration
+looks them up by model. A model that isn't in the table is treated like
+`ACT4002UA2` and a warning is logged; if the Charging switch works backwards on
+yours, please [open an issue](https://github.com/mbriney/ha-evdance/issues)
+with the model name.
+
+`ACS1605UA2` also publishes an empty `ycc/00/<serial>/step/post` on connect and
+at each session start. The vendor cloud answers `{"gmtOffset":0,"steps":[]}` on
+`…/step/get`; the charger works without that reply, so the integration doesn't
+send one.
 
 ## Credentials
 
